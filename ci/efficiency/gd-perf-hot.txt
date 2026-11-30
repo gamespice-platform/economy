@@ -1,0 +1,11 @@
+# Runtime scripts checked by gs-ci scripts/check-gd-perf.py (tools/gd_perf_lint.py).
+# One fnmatch glob per line over tracked paths. Baseline: ci/efficiency/gd-perf.tsv (shrink only).
+addons/gs_economy/core/gs_economy_account.gd
+addons/gs_economy/core/gs_economy_rules.gd
+addons/gs_economy/core/gs_shop.gd
+addons/gs_economy/core/gs_shop_item.gd
+addons/gs_economy/gs_economy_plugin.gd
+addons/gs_economy/runtime/gs_economy_manager.gd
+
+# Run once or per event (specs, validation, parsing, serialization), not per frame:
+cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$
