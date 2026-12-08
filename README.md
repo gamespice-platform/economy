@@ -8,12 +8,27 @@ Every player has a balance. A round opens a buy window, and players spend money 
 
 The shop sells ids. It never hands out weapons or items. When somebody buys something, the `bought` signal fires and your game grants it. A server can therefore check a purchase without loading the item's scenes or models.
 
-## Install
+## Install / Getting started
 
 1. Copy `addons/gs_economy/` and `addons/gs_core/` into your project.
 2. Enable gs-economy in *Project > Project Settings > Plugins*.
 
+```bash
+git clone https://github.com/gamespice-platform/economy
+cp -r economy/addons/gs_economy your-project/addons/   # then enable the plugin
+```
+
 [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap) clones every project and links the addons for you.
+
+## What it does
+
+| Class | What it does |
+| --- | --- |
+| `GSEconomyAccount` | One player's money, and what they have spent it on this round. |
+| `GSEconomyManager` | A round-based buy economy: money, a shop, a buy window and a loss-bonus ladder. |
+| `GSEconomyRules` | Every number in a round-based economy, in one layered configuration. |
+| `GSShop` | What a server sells, as a catalogue it can validate at boot. |
+| `GSShopItem` | Something that can be bought, as a document with no content in it. |
 
 ## Quick start
 
@@ -131,6 +146,11 @@ Only one game vendors it so far.
 - [Playlot](https://zeesgames.com/playlot) - the shop
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): GameSpice Economy design.
+- [`docs/history.md`](docs/history.md): GameSpice Economy history.
 
 ## Status
 
