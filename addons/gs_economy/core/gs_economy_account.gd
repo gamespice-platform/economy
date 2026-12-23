@@ -52,6 +52,15 @@ func debit(amount: int) -> int:
 	return taken
 
 
+## Undo a purchase's money. Returns what landed. Not [method credit]: a refund is not
+## income, and counting it as such lets buy and refund inflate the lifetime figures.
+func give_back(amount: int, ceiling: int) -> int:
+	var landed := credit(amount, ceiling)
+	earned -= landed
+	spent -= landed
+	return landed
+
+
 func can_afford(price: int) -> bool:
 	return balance >= price
 
@@ -133,7 +142,23 @@ func describe() -> Dictionary:
 
 
 func to_wire() -> Dictionary:
-	return {"b": balance, "p": purchases.duplicate(true)}
+	return {"b": balance, "p": purchases.duplicate(true), "h": held.duplicate()}
+
+
+## Load [method to_wire]'s form, including one that has been through JSON.
+func apply_wire(w: Dictionary) -> void:  # perf-lint: allow untyped_array JSON off the wire
+	balance = int(w.get("b", balance))
+	# Row by row: assigning an untyped array to a typed one is a runtime error.
+	purchases.clear()
+	if w.get("p") is Array:
+		for row: Variant in w["p"]:
+			if row is Dictionary:
+				purchases.append((row as Dictionary).duplicate())  # perf-lint: allow alloc a wallet update
+	if w.get("h") is Dictionary:
+		held.clear()
+		var sent: Dictionary = w["h"]  # perf-lint: allow untyped_array JSON off the wire
+		for id: Variant in sent:
+			held[StringName(id)] = int(sent[id])  # perf-lint: allow alloc a wallet update
 
 
 func _to_string() -> String:

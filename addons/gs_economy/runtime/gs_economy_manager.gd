@@ -70,6 +70,8 @@ var _streaks: Dictionary = {}
 var _round_start: int = -1
 var _buy_open: bool = false
 var _tick: int = 0
+## The tick a mirror's window shuts at, worked out from the ticks the server said were left.
+var _mirror_closes_at: int = 0
 
 
 func _init() -> void:
@@ -180,6 +182,8 @@ func is_buy_window_open() -> bool:
 func buy_ticks_remaining() -> int:
 	if rules.buy_time_ticks <= 0:
 		return -1
+	if not authoritative:
+		return maxi(_mirror_closes_at - _tick, 0) if _buy_open else 0
 	if not _buy_open or _round_start < 0:
 		return 0
 	return maxi(_round_start + rules.buy_time_ticks - _tick, 0)
@@ -291,6 +295,9 @@ func refund(key: String, id: StringName) -> GSResult:
 		return GSResult.fail(
 			GSError.CODE_STATE, "%s did not buy a '%s' this round." % [key, id]
 		)
+	# Thrown, dropped or lost to a death: paying for it again would be money for nothing.
+	if acct.holding(id) <= 0:
+		return GSResult.fail(GSError.CODE_STATE, "That item is no longer held.")
 
 	var age := _tick - int(last["tick"])
 	if age > rules.refund_ticks:
@@ -302,7 +309,7 @@ func refund(key: String, id: StringName) -> GSResult:
 
 	var back := int(roundf(float(int(last["price"])) * rules.refund_fraction))
 	var _forgot := acct.forget_purchase(id)
-	var landed := acct.credit(back, rules.max_money)
+	var landed := acct.give_back(back, rules.max_money)
 	balance_changed.emit(key, acct.balance, landed, &"refund")
 	refunded.emit(key, id, landed, acct.balance)
 	return GSResult.success(landed)
@@ -381,7 +388,10 @@ func on_half_time() -> void:
 func reset_all() -> void:
 	_streaks.clear()
 	for key: Variant in _accounts.keys():
-		(_accounts[key] as GSEconomyAccount).reset(rules.start_money)
+		var acct: GSEconomyAccount = _accounts[key]
+		var before := acct.balance
+		acct.reset(rules.start_money)
+		balance_changed.emit(str(key), acct.balance, acct.balance - before, &"reset")
 
 
 # --- Events a game reports ---------------------------------------------------
@@ -390,6 +400,13 @@ func reset_all() -> void:
 func on_kill(
 	killer: String, victim: String, weapon: StringName = &""
 ) -> int:
+	# Before anything is paid or fined: a fall, a suicide and a team kill are deaths too.
+	if not rules.keep_on_death and victim != "":
+		var dead := account(victim)
+		var gone := dead.debit(dead.balance)
+		if gone > 0:
+			balance_changed.emit(victim, dead.balance, -gone, &"died")
+
 	if killer == "":
 		return 0
 
@@ -409,11 +426,6 @@ func on_kill(
 		var item := shop.item(weapon)
 		if item != null:
 			amount = item.award_for_kill(rules)
-
-	if not rules.keep_on_death and victim != "":
-		var acct := account(victim)
-		var _lost := acct.debit(acct.balance)
-		balance_changed.emit(victim, acct.balance, -_lost, &"died")
 
 	return award(killer, amount, &"kill")
 
@@ -467,7 +479,7 @@ func to_wire(key: String) -> Dictionary:
 	var acct: GSEconomyAccount = _accounts.get(key, null)
 	return {
 		"k": key,
-		"a": acct.to_wire() if acct != null else {"b": rules.start_money, "p": []},
+		"a": acct.to_wire() if acct != null else {"b": rules.start_money, "p": [], "h": {}},
 		"o": _buy_open,
 		"t": buy_ticks_remaining(),
 	}
@@ -479,8 +491,8 @@ func apply_wire(w: Dictionary) -> void:
 		return
 	var acct := account(key)
 	var packed: Dictionary = w.get("a", {})
-	acct.balance = int(packed.get("b", acct.balance))
-	acct.purchases = (packed.get("p", []) as Array).duplicate(true)
+	acct.apply_wire(packed)
+	_mirror_closes_at = _tick + maxi(int(w.get("t", 0)), 0)
 	_set_buy_open(bool(w.get("o", _buy_open)))
 
 

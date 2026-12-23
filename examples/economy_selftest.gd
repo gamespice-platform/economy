@@ -12,8 +12,8 @@ extends Node
 ## godot --headless --path . res://examples/economy_selftest.tscn
 ## [/codeblock]
 
-const SECTIONS := 10
-const CHECKS := 105
+const SECTIONS := 11
+const CHECKS := 118
 
 const RATE := 64
 
@@ -45,6 +45,7 @@ func _run() -> void:
 	_test_kills()
 	_test_round_economy()
 	_test_wire()
+	_test_money_leaks()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -558,6 +559,7 @@ func _test_wire() -> void:
 	add_child(mirror)
 	var _s := mirror.setup(_arsenal())
 
+	m.advance(10)
 	mirror.apply_wire(m.to_wire("ada"))
 	_check(mirror.balance("ada") == m.balance("ada"), "a balance travels")
 	_check(
@@ -578,11 +580,85 @@ func _test_wire() -> void:
 		+ "opening one, because a wire form must not create players"
 	)
 
+	_check(
+		mirror.buy_ticks_remaining() == m.buy_ticks_remaining(),
+		"a mirror counts down the same buy window"
+	)
+	_check(
+		mirror.account("ada").holding(&"kevlar") == 1,
+		"and knows what is held, so its menu agrees with the server about limits"
+	)
+
+	mirror.apply_wire(w)
+	_check(
+		mirror.account("nobody_here").purchases.is_empty() and mirror.is_buy_window_open(),
+		"the form of somebody with no account loads"
+	)
+
+	var through_json: Variant = JSON.parse_string(JSON.stringify(m.to_wire("ada")))
+	mirror.forget("ada")
+	mirror.apply_wire(through_json as Dictionary)
+	_check(
+		mirror.account("ada").purchases.size() == 1
+		and mirror.account("ada").holding(&"kevlar") == 1,
+		"and so does one that went through JSON"
+	)
+
 	var lines := m.describe_lines()
 	_check(lines.size() > 1, "and it describes itself")
 
 	m.queue_free()
 	mirror.queue_free()
+
+
+func _test_money_leaks() -> void:
+	_section("money that must not leak")
+
+	_teams = {"ada": 1, "bob": 2, "cal": 1}
+	_alive = {"ada": true, "bob": true, "cal": true}
+	_zone = {"ada": true, "bob": true, "cal": true}
+
+	var m := _manager()
+	m.on_round_start(0)
+	var _a := m.award("ada", 5000, &"test")
+	var acct := m.account("ada")
+	var earned := acct.earned
+	var spent := acct.spent
+
+	_check(m.buy("ada", &"kevlar").ok and m.refund("ada", &"kevlar").ok, "bought and given back")
+	_check(
+		acct.earned == earned and acct.spent == spent,
+		"a refund leaves the lifetime figures where they were"
+	)
+
+	var _b := m.buy("ada", &"kevlar")
+	var _gone := m.lost("ada", &"kevlar")
+	var before := m.balance("ada")
+	_check(not m.refund("ada", &"kevlar").ok, "what was thrown away is not refunded")
+	var _c := m.buy("ada", &"kevlar")
+	before = m.balance("ada")
+	m.on_death("ada")
+	_check(not m.refund("ada", &"kevlar").ok, "nor what was lost to a death")
+	_check(m.balance("ada") == before, "and neither pays anything")
+
+	m.rules.keep_on_death = false
+	var _w := m.on_kill("", "ada", &"")
+	_check(m.balance("ada") == 0, "keep_on_death off takes the money on a fall")
+	var _s := m.on_kill("bob", "bob", &"")
+	_check(m.balance("bob") == 0, "and on a suicide")
+	var _t := m.on_kill("ada", "cal", &"ak47")
+	_check(m.balance("cal") == 0, "and on a team kill")
+
+	var told := {}
+	m.balance_changed.connect(
+		func(key: String, now: int, _delta: int, _why: StringName) -> void: told[key] = now
+	)
+	m.reset_all()
+	_check(
+		told.get("ada", -1) == m.rules.start_money, "a full reset says every balance changed"
+	)
+
+	m.queue_free()
 
 
 # --- Harness ---------------------------------------------------------------

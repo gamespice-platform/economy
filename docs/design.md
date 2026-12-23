@@ -38,7 +38,7 @@ A buy menu has to grey out what cannot be bought and say why. A menu that reimpl
 
 ### Refunds close with the buy window
 
-Otherwise a player sells their rifle at the end of the round for money they keep, which is not a refund, it is a savings account with extra steps. `refund_within_buy_time` is on, and `GSEconomyRules.validate()` refuses a `refund_ticks` longer than the `buy_time_ticks` it is restricted to.
+Otherwise a player sells their rifle at the end of the round for money they keep, which is not a refund, it is a savings account with extra steps. `refund_within_buy_time` is on, and `GSEconomyRules.validate()` refuses a `refund_ticks` longer than the `buy_time_ticks` it is restricted to. A refund also needs the item to be held still, which the manager knows from `lost()` and `on_death()`: a game that lets players drop what they bought must report it.
 
 ### A zero buy time means no timer, not no buying
 

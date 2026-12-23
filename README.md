@@ -106,7 +106,7 @@ All numbers are defaults and all are configurable. Ticks depend on your tick rat
 | --- | --- | --- |
 | `start_money` | 800 | Balance at the start of a match. |
 | `max_money` | 16000 | Most a player can hold. |
-| `keep_on_death` | true | Keep the balance when you die. |
+| `keep_on_death` | true | Keep the balance when you die. Off, any death takes it: a kill, a fall, a suicide or a team kill. |
 | `reset_at_half` | true | Everybody returns to `start_money` at half time. |
 | `kill_award` | 300 | Paid for a kill, unless the weapon sets its own. |
 | `teamkill_penalty` | 3300 | Taken for killing a teammate. |
@@ -120,7 +120,7 @@ All numbers are defaults and all are configurable. Ticks depend on your tick rat
 | `buy_time_ticks` | 1280 | How long the buy window stays open (20 seconds). 0 keeps it open all round. |
 | `require_buy_zone` | true | Only buy while standing in a buy zone. |
 | `allow_buying_while_dead` | false | Let dead players buy. |
-| `refund_ticks` | 320 | How long after a purchase it can be refunded (5 seconds). 0 turns refunds off. |
+| `refund_ticks` | 320 | How long after a purchase it can be refunded (5 seconds), while the player still holds it. 0 turns refunds off. |
 | `refund_fraction` | 1.0 | Share of the price a refund gives back. |
 | `refund_within_buy_time` | true | Refund only while the buy window is open. |
 
